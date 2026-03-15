@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Budget List</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --bg: #eef2ff;
+      --panel: #ffffff;
+      --muted: #6b7280;
+      --text: #0f172a;
+      --accent: #059669;
+      --accent-2: #2563eb;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --ring: #cbd5e1;
+      --ring-strong: #94a3b8;
+      --soft: #f8fafc;
+      --row-hover: #f1f5f9;
+      --gradient-1: #ffffff;
+      --gradient-2: #eef2ff;
+    }
+
+    * { box-sizing: border-box; }
+    body{
+      margin:0; padding:24px;
+      background: radial-gradient(1200px 800px at 100% -10%, var(--gradient-2) 0%, var(--bg) 35%);
+      color:var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+    }
+
+    .app{
+      max-width: 1000px; margin: 0 auto;
+      background: var(--panel);
+      border: 1px solid var(--ring);
+      border-radius: 14px; overflow: hidden;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    header{
+      padding: 18px 20px; display:flex; align-items:center; justify-content:space-between;
+      background: linear-gradient(180deg, var(--gradient-1) 0%, var(--soft) 100%);
+      border-bottom: 1px solid var(--ring);
+    }
+    header h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+    .muted { color: var(--muted); }
+
+    .controls, .summary { padding: 16px 20px; }
+    form.add{
+      display:grid; grid-template-columns: 1.6fr .7fr .7fr auto; gap: 12px; align-items:center;
+    }
+
+    input[type="text"], input[type="number"]{
+      background: #ffffff; color: var(--text);
+      border: 1px solid var(--ring); border-radius: 10px; padding: 10px 12px; outline: none;
+      transition: box-shadow .15s ease, border-color .15s ease, background .15s ease;
+    }
+    input:focus{
+      border-color: var(--ring-strong);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .15);
+      background: #ffffff;
+    }
+
+    button{
+      border: 1px solid var(--ring); background: #ffffff; color: var(--text);
+      padding: 10px 12px; border-radius: 10px; cursor: pointer;
+      transition: transform .06s ease, filter .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    button:hover{ filter: brightness(0.98); }
+    button:active{ transform: translateY(1px); }
+    button:disabled{ opacity:.6; cursor:not-allowed; }
+    button.primary{
+      background: linear-gradient(180deg, #10b981 0%, #059669 100%); color: #ffffff; border-color: #047857;
+      box-shadow: 0 2px 10px rgba(5, 150, 105, .25);
+    }
+    button.secondary{
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%); color: #ffffff; border-color: #1d4ed8;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, .22);
+    }
+    button.danger{
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%); color:#fff; border-color:#b91c1c;
+      box-shadow: 0 2px 10px rgba(220, 38, 38, .22);
+    }
+    button.ghost{ background: #ffffff; }
+
+    table{ width:100%; border-collapse: collapse; }
+    thead th{
+      text-align: left; font-weight: 700; font-size: 13px; letter-spacing: .3px; color: var(--muted);
+      padding: 12px 20px; border-top: 1px solid var(--ring); border-bottom: 1px solid var(--ring);
+      background: var(--soft);
+    }
+    tbody td{
+      padding: 12px 20px; border-bottom: 1px solid #e5e7eb;
+    }
+    tbody tr:hover{ background: var(--row-hover); }
+    .right{ text-align: right; }
+    .actions{ display:flex; gap:8px; justify-content:flex-end; }
+
+    .summary{
+      display:flex; align-items:center; justify-content:space-between;
+      border-top: 1px solid var(--ring);
+      background: var(--soft);
+      position: sticky; bottom: 0;
+      z-index: 5;
+      gap: 16px; flex-wrap: wrap;
+    }
+
+    .total{ font-size: 20px; font-weight: 800; color: var(--accent); }
+    .pill{
+      display:inline-flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--ring);
+      padding:8px 12px; border-radius:999px; color:var(--muted);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    .qtycol, .pricecol, .linecol{ width: 120px; }
+    .namecol{ width:auto; }
+
+    .toolbar{
+      display:flex; gap:8px; flex-wrap: wrap; align-items:center;
+    }
+
+    @media (max-width: 820px){
+      form.add{ grid-template-columns: 1fr 1fr 1fr; }
+      form.add .full { grid-column: 1 / -1; }
+      .qtycol, .pricecol, .linecol { width:auto; }
+      .actions{ justify-content:flex-start; }
+      .summary{ position: static; }
+    }
+
+    /* Print styles */
+    @media print {
+      @page { size: A4; margin: 16mm; }
+      body { background: #fff !important; padding: 0 !important; }
+      .app{ border: none !important; box-shadow: none !important; border-radius: 0 !important; }
+      .controls, .toolbar button, .actions button, .pill { display: none !important; }
+      header{ border: none; background: #fff; padding: 0 0 8px 0; margin: 0 0 8px 0; }
+      header h1{ font-size: 20px; }
+      table{ font-size: 12pt; border-collapse: collapse; }
+      thead th, tbody td{ border: 1px solid #d1d5db !important; padding: 8px 10px !important; background: #fff !important; color: #111827 !important; }
+      thead th{ background: #f3f4f6 !important; }
+      .summary{ position: static !important; background: #fff !important; border: none !important; padding: 8px 0 0 0; }
+      .total{ color: #111827 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="List with total">
+    <header>
+      <h1>My List <span class="muted"></span></h1>
+      <div class="pill" aria-live="polite">
+        <span id="itemCount">0</span><span>items</span>
+      </div>
+    </header>
+
+    <div class="controls">
+      <form class="add" id="addForm" autocomplete="off">
+        <input id="name" type="text" placeholder="Item name" aria-label="Item name" required />
+        <input id="qty" type="number" step="1" min="1" placeholder="Qty" aria-label="Quantity" />
+        <input id="price" type="number" step="0.01" min="0" placeholder="Price" aria-label="Price per item" />
+        <button class="primary" type="submit" aria-label="Add item">Add</button>
+      </form>
+    </div>
+
+    <table role="table" aria-label="Items table">
+      <thead>
+        <tr>
+          <th class="namecol">Item</th>
+          <th class="qtycol right">Qty</th>
+          <th class="pricecol right">Price</th>
+          <th class="linecol right">Line Total</th>
+          <th class="actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <div class="summary">
+      <div class="pill">Tip: Double‑click a row to edit quickly.</div>
+
+      <div class="toolbar" role="group" aria-label="Actions">
+        <button id="printBtn" class="secondary" title="Print or Save as PDF">Print / PDF</button>
+        <button id="downloadPngBtn" class="ghost" title="Download table as PNG">Download PNG</button>
+        <button id="clearBtn" class="danger" title="Clear the entire list">Clear List</button>
+        <div class="total" aria-live="polite">Total: ₹0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- State & persistence ----------
+    const storageKey = "my-list-v1";
+    /** @type {{id:string,name:string,qty:number,price:number}[]} */
+    let items = [];
+
+    function save() {
+      localStorage.setItem(storageKey, JSON.stringify(items));
+      announceCountsAndTotal();
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        items = raw ? JSON.parse(raw) : [];
+      } catch {
+        items = [];
+      }
+    }
+
+    // ---------- Utilities ----------
+    const fmtMoney = (n) => "₹" + (Number(n) || 0).toFixed(2);
+    const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+    function totals() {
+      const grand = items.reduce((s, it) => s + Number(it.qty) * Number(it.price), 0);
+      const count = items.length;
+      return { grand, count };
+    }
+
+    function announceCountsAndTotal() {
+      const { grand, count } = totals();
+      document.getElementById("itemCount").textContent = String(count);
+      document.querySelector(".total").textContent = `Total: ${fmtMoney(grand)}`;
+    }
+
+    // ---------- Rendering ----------
+    const rowsEl = document.getElementById("rows");
+
+    function render() {
+      rowsEl.innerHTML = "";
+      for (const it of items) {
+        rowsEl.appendChild(renderRow(it));
+      }
+      announceCountsAndTotal();
+    }
+
+    function renderRow(it) {
+      const tr = document.createElement("tr");
+      tr.dataset.id = it.id;
+
+      const nameTd = document.createElement("td");
+      const qtyTd = document.createElement("td");
+      const priceTd = document.createElement("td");
+      const lineTd = document.createElement("td");
+      const actionsTd = document.createElement("td");
+
+      nameTd.textContent = it.name;
+      qtyTd.textContent = it.qty;
+      priceTd.textContent = fmtMoney(it.price);
+      lineTd.textContent = fmtMoney(it.qty * it.price);
+
+      qtyTd.className = "right";
+      priceTd.className = "right";
+      lineTd.className = "right";
+      actionsTd.className = "actions";
+
+      // Actions: Edit / Delete
+      const editBtn = document.createElement("button");
+      editBtn.textContent = "Edit";
+      editBtn.className = "ghost";
+      editBtn.onclick = () => startEdit(tr, it.id);
+
+      const delBtn = document.createElement("button");
+      delBtn.textContent = "Delete";
+      delBtn.className = "danger";
+      delBtn.onclick = () => deleteItem(it.id);
+
+      actionsTd.append(editBtn, delBtn);
+      tr.append(nameTd, qtyTd, priceTd, lineTd, actionsTd);
+
+      // Double-click row to edit
+      tr.ondblclick = () => startEdit(tr, it.id);
+
+      return tr;
+    }
+
+    // ---------- CRUD ----------
+    function addItem(name, qty, price) {
+      items.push({ id: uid(), name, qty, price });
+      save();
+      render();
+    }
+
+    function deleteItem(id) {
+      const idx = items.findIndex(x => x.id === id);
+      if (idx >= 0) {
+        items.splice(idx, 1);
+        save();
+        render();
+      }
+    }
+
+    function clearAll() {
+      if (!items.length) return;
+      if (confirm("Clear the entire list? This cannot be undone.")) {
+        items = [];
+        save();
+        render();
+      }
+    }
+
+    function startEdit(tr, id) {
+      const it = items.find(x => x.id === id);
+      if (!it) return;
+
+      // Build inline editor
+      tr.innerHTML = "";
+      const nameTd = document.createElement("td");
+      const nameIn = document.createElement("input");
+      nameIn.type = "text";
+      nameIn.value = it.name;
+      nameIn.setAttribute("aria-label","Edit item name");
+      nameIn.required = true;
+      nameTd.appendChild(nameIn);
+
+      const qtyTd = document.createElement("td");
+      qtyTd.className = "right";
+      const qtyIn = document.createElement("input");
+      qtyIn.type = "number"; qtyIn.step = "1"; qtyIn.min = "1"; qtyIn.value = String(it.qty);
+      qtyIn.style.textAlign = "right";
+      qtyTd.appendChild(qtyIn);
+
+      const priceTd = document.createElement("td");
+      priceTd.className = "right";
+      const priceIn = document.createElement("input");
+      priceIn.type = "number"; priceIn.step = "0.01"; priceIn.min = "0"; priceIn.value = String(Number(it.price).toFixed(2));
+      priceIn.style.textAlign = "right";
+      priceTd.appendChild(priceIn);
+
+      const lineTd = document.createElement("td");
+      lineTd.className = "right";
+      const updateLine = () => {
+        const q = Math.max(1, Math.floor(Number(qtyIn.value) || 1));
+        const p = Math.max(0, Number(priceIn.value) || 0);
+        lineTd.textContent = fmtMoney(q * p);
+      };
+      qtyIn.addEventListener("input", updateLine);
+      priceIn.addEventListener("input", updateLine);
+      updateLine();
+
+      const actionsTd = document.createElement("td");
+      actionsTd.className = "actions";
+      const saveBtn = document.createElement("button");
+      saveBtn.textContent = "Save";
+      saveBtn.className = "primary";
+      saveBtn.onclick = () => {
+        const name = (nameIn.value || "").trim();
+        let qty = Math.floor(Number(qtyIn.value));
+        let price = Number(priceIn.value);
+        if (!name) return alert("Name is required.");
+        if (!Number.isFinite(qty) || qty < 1) qty = 1;
+        if (!Number.isFinite(price) || price < 0) price = 0;
+
+        it.name = name;
+        it.qty = qty;
+        it.price = parseFloat(price.toFixed(2));
+        save();
+        render();
+      };
+      const cancelBtn = document.createElement("button");
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.onclick = () => render();
+
+      actionsTd.append(saveBtn, cancelBtn);
+      tr.append(nameTd, qtyTd, priceTd, lineTd, actionsTd);
+
+      // Enter navigation inside editor
+      enableEnterNavigation([nameIn, qtyIn, priceIn, saveBtn], { submitIndex: 2, onSubmit: () => saveBtn.click() });
+      nameIn.focus();
+    }
+
+    // ---------- Enter key navigation helper ----------
+    function enableEnterNavigation(elements, opts = {}) {
+      const { submitIndex = elements.length - 2, onSubmit = () => {} } = opts;
+      elements.forEach((el, i) => {
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            const next = elements[i + 1];
+            if (i === submitIndex) {
+              onSubmit();
+            } else if (next) {
+              next.focus();
+            }
+          }
+        });
+      });
+    }
+
+    // ---------- PNG Export: pure Canvas (most compatible) ----------
+    function downloadTableAsPNG() {
+      if (!items.length) { alert("No items to download."); return; }
+
+      // Prepare rows: Header + body + Total
+      const rows = [
+        ["Item", "Qty", "Price", "Line Total"],
+        ...items.map(it => [it.name, String(it.qty), fmtMoney(it.price), fmtMoney(it.qty * it.price)]),
+        ["Total", "", "", fmtMoney(totals().grand)]
+      ];
+      const align = ["left", "right", "right", "right"];
+
+      // Styles & layout
+      const padX = 14, padY = 12;   // inner padding
+      const lineH = 28;             // row height
+      const leftMargin = 12, topMargin = 12, rightMargin = 12, bottomMargin = 12;
+      const headerBg = "#f1f5f9";
+      const headerColor = "#334155";
+      const grid = "#e5e7eb";
+      const zebra = "#fafafa";
+      const totalBg = "#f8fafc";
+      const textColor = "#0f172a";
+      const maxWidth = 1200;
+      const minColW = [160, 90, 120, 140]; // min widths per column
+
+      // Measure widths
+      const measure = document.createElement("canvas").getContext("2d");
+      const fontNormal = "14px system-ui, -apple-system, Segoe UI, Roboto, Arial";
+      const fontBold = "bold 14px system-ui, -apple-system, Segoe UI, Roboto, Arial";
+      const cols = rows[0].length;
+      const colWidths = new Array(cols).fill(0);
+
+      rows.forEach((r, ri) => {
+        measure.font = (ri === 0 || ri === rows.length - 1) ? fontBold : fontNormal;
+        r.forEach((cell, ci) => {
+          const w = measure.measureText(String(cell)).width + padX * 2;
+          colWidths[ci] = Math.max(colWidths[ci], w, minColW[ci] || 100);
+        });
+      });
+
+      let totalW = colWidths.reduce((a,b)=>a+b,0) + leftMargin + rightMargin;
+      const scale = totalW > maxWidth ? maxWidth / totalW : 1;
+      const widthScaled = colWidths.map(w => Math.floor(w * scale));
+      const tableWidth = widthScaled.reduce((a,b)=>a+b,0);
+      const width = tableWidth + leftMargin + rightMargin;
+      const height = rows.length * lineH + topMargin + bottomMargin;
+
+      const ratio = Math.max(2, window.devicePixelRatio || 1);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(width * ratio);
+      canvas.height = Math.floor(height * ratio);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      // Background
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+
+      // Draw rows
+      let y = topMargin;
+      for (let ri = 0; ri < rows.length; ri++) {
+        const isHeader = ri === 0;
+        const isTotal = ri === rows.length - 1;
+        const rowTop = y;
+        const rowBottom = y + lineH;
+
+        // Row background
+        if (isHeader) {
+          ctx.fillStyle = headerBg;
+          ctx.fillRect(leftMargin, rowTop, tableWidth, lineH);
+        } else if (isTotal) {
+          ctx.fillStyle = totalBg;
+          ctx.fillRect(leftMargin, rowTop, tableWidth, lineH);
+        } else if (ri % 2 === 1) {
+          ctx.fillStyle = zebra;
+          ctx.fillRect(leftMargin, rowTop, tableWidth, lineH);
+        }
+
+        // Text
+        ctx.font = (isHeader || isTotal) ? fontBold : fontNormal;
+        ctx.fillStyle = isHeader ? headerColor : textColor;
+        ctx.textBaseline = "middle";
+
+        let x = leftMargin;
+        for (let ci = 0; ci < cols; ci++) {
+          const cellW = widthScaled[ci];
+          const text = String(rows[ri][ci]);
+          const textX = align[ci] === "right" ? x + cellW - padX : x + padX;
+          ctx.textAlign = align[ci] === "right" ? "right" : "left";
+          // clip overly long names with ellipsis
+          let show = text;
+          const maxTextW = cellW - padX * 2;
+          let tw = ctx.measureText(show).width;
+          if (tw > maxTextW) {
+            while (show.length > 1 && tw > maxTextW) {
+              show = show.slice(0, -2);
+              tw = ctx.measureText(show + "…").width;
+            }
+            show = show + "…";
+          }
+          ctx.fillText(show, textX, rowTop + lineH / 2);
+          x += cellW;
+        }
+
+        // Horizontal grid line
+        ctx.strokeStyle = grid;
+        ctx.beginPath();
+        ctx.moveTo(leftMargin + 0.5, rowBottom + 0.5);
+        ctx.lineTo(leftMargin + tableWidth - 0.5, rowBottom + 0.5);
+        ctx.stroke();
+
+        y += lineH;
+      }
+
+      // Vertical grid lines
+      ctx.strokeStyle = grid;
+      let vx = leftMargin;
+      ctx.beginPath();
+      ctx.moveTo(vx + 0.5, topMargin + 0.5);
+      ctx.lineTo(vx + 0.5, height - bottomMargin - 0.5);
+      for (let ci = 0; ci < cols; ci++) {
+        vx += widthScaled[ci];
+        ctx.moveTo(vx + 0.5, topMargin + 0.5);
+        ctx.lineTo(vx + 0.5, height - bottomMargin - 0.5);
+      }
+      ctx.stroke();
+
+      // Save
+      const filename = timestampFile("my-list_table", "png");
+      saveCanvasAsPNG(canvas, filename);
+    }
+
+    function saveCanvasAsPNG(canvas, filename) {
+      const a = document.createElement('a');
+      const supportsDownload = 'download' in a;
+
+      if (canvas.toBlob) {
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            // Fallback to data URL if blob failed
+            const dataUrl = canvas.toDataURL('image/png');
+            return downloadDataUrl(dataUrl, filename, supportsDownload);
+          }
+          if (supportsDownload) {
+            const url = URL.createObjectURL(blob);
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 500);
+          } else {
+            // iOS Safari: open in new tab
+            const url = URL.createObjectURL(blob);
+            window.open(url, '_blank');
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+          }
+        }, 'image/png');
+      } else {
+        const dataUrl = canvas.toDataURL('image/png');
+        downloadDataUrl(dataUrl, filename, supportsDownload);
+      }
+    }
+
+    function downloadDataUrl(dataUrl, filename, supportsDownload) {
+      const a = document.createElement('a');
+      if (supportsDownload) {
+        a.href = dataUrl; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+      } else {
+        // iOS Safari path
+        window.open(dataUrl, '_blank');
+      }
+    }
+
+    function timestampFile(prefix, ext) {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2,"0");
+      const stamp = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+      return `${prefix}_${stamp}.${ext}`;
+    }
+
+    // ---------- Wire up form & buttons ----------
+    const form = document.getElementById("addForm");
+    const nameEl = document.getElementById("name");
+    const qtyEl = document.getElementById("qty");
+    const priceEl = document.getElementById("price");
+    document.getElementById("clearBtn").addEventListener("click", clearAll);
+
+    // Enter navigation on add form: Name -> Qty -> Price -> Add
+    const addBtn = form.querySelector('button[type="submit"]');
+    enableEnterNavigation([nameEl, qtyEl, priceEl, addBtn], {
+      submitIndex: 2,
+      onSubmit: () => addBtn.click()
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = (nameEl.value || "").trim();
+      let qty = Math.floor(Number(qtyEl.value));
+      let price = Number(priceEl.value);
+      if (!name) return alert("Please enter an item name.");
+      if (!Number.isFinite(qty) || qty < 1) qty = 1;
+      if (!Number.isFinite(price) || price < 0) price = 0;
+
+      addItem(name, qty, parseFloat(price.toFixed(2)));
+      nameEl.value = "";
+      qtyEl.value = "";
+      priceEl.value = "";
+      nameEl.focus();
+    });
+
+    // Print & PNG handlers
+    document.getElementById("printBtn").addEventListener("click", () => window.print());
+    document.getElementById("downloadPngBtn").addEventListener("click", downloadTableAsPNG);
+
+    // Initial load
+    load();
+    render();
+  </script>
+</body>
+</html>
